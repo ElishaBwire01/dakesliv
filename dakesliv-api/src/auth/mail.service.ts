@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 
@@ -12,6 +13,7 @@ import type { Transporter } from 'nodemailer';
  */
 @Injectable()
 export class MailService {
+  private readonly logger = new Logger(MailService.name);
   // Lazily created for the same reason the payment/Odoo clients are: missing
   // config should fail the one request that needs it, not crash app startup.
   private transporter: Transporter | null = null;
@@ -48,4 +50,94 @@ export class MailService {
         </div>`,
     });
   }
-}
+
+  async sendBookingConfirmation(opts: {
+    to: string;
+    customerName: string;
+    serviceName: string;
+    scheduledAt: Date;
+    address: string;
+    zoneName: string | null;
+    amount: string;
+    travelFee: string;
+  }): Promise<void> {
+    const transporter = this.getTransporterSafe();
+    if (!transporter) {
+      this.logger.warn(
+        `[Email skipped] SMTP not configured. Would have sent booking confirmation to ${opts.to}.`,
+      );
+      return;
+    }
+    const total = (parseFloat(opts.amount) + parseFloat(opts.travelFee)).toFixed(2);
+    const when = opts.scheduledAt.toLocaleString('en-KE', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    try {
+      await transporter.sendMail({
+        from: process.env.MAIL_FROM || 'no-reply@dakesliv.com',
+        to: opts.to,
+        subject: 'Your DAKESLIV booking is confirmed ✅',
+        text: `Hi ${opts.customerName},
+
+Your booking is confirmed.
+
+📅 ${when}
+📍 ${opts.address}${opts.zoneName ? ` (${opts.zoneName})` : ''}
+💼 ${opts.serviceName}
+💰 Total: KES ${total} (service KES ${opts.amount} + travel KES ${opts.travelFee})
+
+A tax invoice will follow once eTIMS transmission completes.
+
+See you soon!
+— DAKESLIV`,
+      });
+      this.logger.log(`Booking confirmation email sent to ${opts.to}`);
+    } catch (err) {
+      this.logger.warn(`Email send failed: ${(err as Error).message}`);
+    }
+  }
+
+  async sendServicingReminder(opts: {
+    to: string;
+    items: { name: string; nextServiceAt: Date | null; daysUntil: number | null }[];
+  }): Promise<void> {
+    const transporter = this.getTransporterSafe();
+    if (!transporter) {
+      this.logger.warn(
+        `[Email skipped] SMTP not configured. Would have sent servicing reminder to ${opts.to}.`,
+      );
+      return;
+    }
+    const lines = opts.items
+      .map(
+        (i) =>
+          `• ${i.name} — ${
+            i.daysUntil === null
+              ? 'no schedule'
+              : i.daysUntil < 0
+              ? `OVERDUE by ${Math.abs(i.daysUntil)} days`
+              : `due in ${i.daysUntil} days`
+          }`,
+      )
+      .join('\n');
+    try {
+      await transporter.sendMail({
+        from: process.env.MAIL_FROM || 'no-reply@dakesliv.com',
+        to: opts.to,
+        subject: 'DAKESLIV equipment servicing due',
+        text: `Equipment servicing reminder (PDF §7.3 — every 2 weeks):\n\n${lines}\n\nMark serviced at /admin/equipment`,
+      });
+      this.logger.log(`Servicing reminder sent to ${opts.to}`);
+    } catch (err) {
+      this.logger.warn(`Email send failed: ${(err as Error).message}`);
+    }
+  }
+
+  private getTransporterSafe(): any {
+    try {
+      return this.getTransporter();
+    } catch {
+      return null;
+    }
+  }}

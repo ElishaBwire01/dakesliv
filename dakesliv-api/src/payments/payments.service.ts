@@ -7,6 +7,7 @@ import { InvoicingService } from '../invoicing/invoicing.service';
 import { FoundationService } from '../foundation/foundation.service';
 import { Booking, BookingStatus } from '../bookings/booking.entity';
 import { BookingsService } from '../bookings/bookings.service';
+import { MailService } from '../auth/mail.service';
 
 const FOUNDATION_PERCENTAGE = 0.03; // 3% — confirm the real figure with the client
 
@@ -24,6 +25,7 @@ export class PaymentsService {
     private readonly invoicing: InvoicingService,
     private readonly foundation: FoundationService,
     private readonly bookings: BookingsService,
+    private readonly mail: MailService,
   ) {}
 
   private getClient(): IntaSend {
@@ -133,6 +135,19 @@ export class PaymentsService {
     await this.invoicing.createFromPayment(payment);
     await this.foundation.allocateFromPayment(payment, FOUNDATION_PERCENTAGE);
     await this.bookings.markConfirmed(payment.booking.id);
+    // Fire-and-forget booking confirmation email (§1.3, §6)
+    if (payment.booking.user?.email) {
+      this.mail.sendBookingConfirmation({
+        to: payment.booking.user.email,
+        customerName: payment.booking.user.name ?? 'Customer',
+        serviceName: payment.booking.service.name,
+        scheduledAt: new Date(payment.booking.scheduledAt),
+        address: payment.booking.address ?? '—',
+        zoneName: payment.booking.zone?.name ?? null,
+        amount: payment.booking.service.price,
+        travelFee: payment.booking.travelFee ?? '0',
+      }).catch((e: Error) => this.logger.warn(`Confirmation email failed: ${e.message}`));
+    }
     // Keep the in-memory object consistent with what markConfirmed() just
     // wrote to the database — without this, the response returned to the
     // caller shows the booking's stale pre-update status (still PENDING),

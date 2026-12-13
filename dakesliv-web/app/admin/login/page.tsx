@@ -23,8 +23,8 @@ export default function AdminLoginPage() {
         body: JSON.stringify({ email, password }),
       });
       if (!res.ok) throw new Error();
-      const data: { staff: StaffAccount; accessToken: string } = await res.json();
-      localStorage.setItem("dakesliv_staff_token", data.accessToken);
+      const data: { staff: StaffAccount; token: string } = await res.json();
+      localStorage.setItem("dakesliv_staff_token", data.token);
       router.push("/admin");
     } catch {
       setError("Incorrect email or password.");

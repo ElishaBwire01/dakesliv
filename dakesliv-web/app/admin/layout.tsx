@@ -56,6 +56,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const navLinks = [
     { label: "Today's schedule", href: "/admin" },
     { label: "New walk-in booking", href: "/admin/walk-in" },
+    { label: "Hygiene", href: "/admin/hygiene" },
+    { label: "Equipment", href: "/admin/equipment" },
+    { label: "Recurring", href: "/admin/recurring" },
+    { label: "Finance", href: "/admin/finance" },
+    { label: "Scenario planner", href: "/admin/scenarios" },
     ...(staff?.role === "owner"
       ? [{ label: "Pending invoices", href: "/admin/invoices" }]
       : []),

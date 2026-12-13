@@ -51,3 +51,126 @@ export async function staffApiFetch<T>(path: string, init?: RequestInit): Promis
   }
   return res.json();
 }
+
+
+// ---------- Hygiene (§7.1) ----------
+export type HygieneLog = {
+  id: string;
+  bookingId: string;
+  bladesUsed: number;
+  sterilised: boolean;
+  sealedCases: boolean;
+  freshTowels: boolean;
+  preVisitCheck: boolean;
+  notes: string | null;
+  createdAt: string;
+};
+
+export type HygieneRow = {
+  booking: AdminBooking;
+  hygieneLog: HygieneLog | null;
+  overdue: boolean;
+};
+
+export type HygieneSummary = {
+  total: number;
+  signed: number;
+  pending: number;
+  overdue: number;
+};
+
+export const hygieneApi = {
+  listToday: () => staffApiFetch<HygieneRow[]>('/hygiene/today'),
+  summary: () => staffApiFetch<HygieneSummary>('/hygiene/summary'),
+  signOff: (payload: {
+    bookingId: string;
+    bladesUsed: number;
+    sterilised: boolean;
+    sealedCases: boolean;
+    freshTowels: boolean;
+    preVisitCheck: boolean;
+    notes?: string;
+  }) =>
+    staffApiFetch<HygieneLog>('/hygiene', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+};
+
+// ---------- Equipment (§7.3) ----------
+export type Equipment = {
+  id: string;
+  name: string;
+  type: 'clipper' | 'trimmer' | 'steriliser' | 'razor' | 'other';
+  purchasedAt: string | null;
+  lastServicedAt: string | null;
+  nextServiceAt: string | null;
+  isBackup: boolean;
+  isActive: boolean;
+  notes: string | null;
+  daysUntilService: number | null;
+  status: 'ok' | 'due' | 'overdue';
+};
+
+export type EquipmentSummary = {
+  total: number;
+  overdue: number;
+  due: number;
+  ok: number;
+  hasBackup: boolean;
+};
+
+export const equipmentApi = {
+  list: () => staffApiFetch<Equipment[]>('/equipment'),
+  summary: () => staffApiFetch<EquipmentSummary>('/equipment/summary'),
+  create: (payload: { name: string; type: string; purchasedAt?: string; isBackup?: boolean; notes?: string }) =>
+    staffApiFetch<Equipment>('/equipment', { method: 'POST', body: JSON.stringify(payload) }),
+  markServiced: (id: string) => staffApiFetch<Equipment>(`/equipment/${id}/serviced`, { method: 'PATCH' }),
+  retire: (id: string) => staffApiFetch<Equipment>(`/equipment/${id}/retire`, { method: 'PATCH' }),
+};
+
+// ---------- Costs (§4.1, §4.2) ----------
+export type CostEntry = {
+  id: string;
+  category: 'startup' | 'recurring';
+  item: string;
+  amount: string;
+  frequency: 'one_time' | 'weekly' | 'monthly' | 'annual';
+  notes: string | null;
+  createdAt: string;
+};
+
+export type CostSummary = {
+  startupCount: number;
+  recurringCount: number;
+  startupTotal: string;
+  monthlyRecurring: string;
+  quarterlyRecurring: string;
+  annualRecurring: string;
+};
+
+export const costsApi = {
+  list: (category?: 'startup' | 'recurring') =>
+    staffApiFetch<CostEntry[]>(`/costs${category ? `?category=${category}` : ''}`),
+  summary: () => staffApiFetch<CostSummary>('/costs/summary'),
+  create: (payload: { category: string; item: string; amount: number; frequency: string; notes?: string }) =>
+    staffApiFetch<CostEntry>('/costs', { method: 'POST', body: JSON.stringify(payload) }),
+  update: (id: string, patch: { item?: string; amount?: number; frequency?: string; notes?: string }) =>
+    staffApiFetch<CostEntry>(`/costs/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  remove: (id: string) => staffApiFetch<void>(`/costs/${id}`, { method: 'DELETE' }),
+};
+
+// ---------- Recurring bookings (§3f) ----------
+export type RecurringBooking = AdminBooking & {
+  recurring: boolean;
+  recurrenceRule: string | null;
+};
+
+export const recurringApi = {
+  list: () => staffApiFetch<RecurringBooking[]>('/bookings/recurring'),
+  setRecurring: (id: string, recurring: boolean, recurrenceRule?: string) =>
+    staffApiFetch<RecurringBooking>(`/bookings/${id}/recurring`, {
+      method: 'PATCH',
+      body: JSON.stringify({ recurring, recurrenceRule }),
+    }),
+};

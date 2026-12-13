@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Booking, BookingChannel, BookingStatus } from './booking.entity';
@@ -20,10 +21,6 @@ export class BookingsService {
     serviceId: string,
     zoneId: string,
     address: string,
-    waiverAccepted: boolean,
-    skinConditions: string | null | undefined,
-    recurring: boolean | undefined,
-    recurrenceRule: string | null | undefined,
     scheduledAt: Date,
     channel: BookingChannel = BookingChannel.ONLINE,
     staffId?: string,
@@ -32,11 +29,6 @@ export class BookingsService {
     const service = await this.services.findOneByOrFail({ id: serviceId });
     const zone = await this.zones.findOneByOrFail({ id: zoneId });
 
-    if (!waiverAccepted) {
-      throw new BadRequestException('Waiver must be accepted before booking.');
-    }
-
-    // ---- Minimum call-out enforcement (research report §2.3) ----
     const total = parseFloat(service.price) + parseFloat(zone.travelFee);
     const min = parseFloat(zone.minBooking);
     if (total < min) {
@@ -53,16 +45,59 @@ export class BookingsService {
       zoneId: zone.id,
       address,
       travelFee: zone.travelFee,
-      waiverAccepted,
-      waiverAcceptedAt: waiverAccepted ? new Date() : null,
-      skinConditions: skinConditions ?? null,
-      recurring: recurring ?? false,
-      recurrenceRule: recurrenceRule ?? null,
       scheduledAt,
       channel,
       staffId,
       status: BookingStatus.PENDING,
     });
+    return this.bookings.save(booking);
+  }
+
+  async createWalkIn(
+    customerPhone: string,
+    customerName: string | undefined,
+    serviceId: string,
+    zoneId: string,
+    address: string,
+    scheduledAt: Date,
+    staffId?: string,
+  ): Promise<Booking> {
+    // Find or create the customer by phone
+    const phone = customerPhone.trim();
+    let user = await this.users.findOneBy({ phone });
+    if (!user) {
+      const newUser = new User();
+      newUser.phone = phone;
+      newUser.name = customerName ?? 'Walk-in Customer';
+      user = await this.users.save(newUser);
+    }
+
+    const service = await this.services.findOneByOrFail({ id: serviceId });
+    const zone = await this.zones.findOneByOrFail({ id: zoneId });
+
+    const total = parseFloat(service.price) + parseFloat(zone.travelFee);
+    const min = parseFloat(zone.minBooking);
+    if (total < min) {
+      throw new BadRequestException(
+        `Below minimum call-out for ${zone.name} (${zone.label}). ` +
+        `Service + travel = KES ${total.toFixed(0)}, minimum = KES ${min.toFixed(0)}.`,
+      );
+    }
+
+    const booking = new Booking();
+    booking.user = user;
+    booking.service = service;
+    booking.zone = zone;
+    booking.zoneId = zone.id;
+    booking.address = address;
+    booking.travelFee = zone.travelFee;
+    booking.scheduledAt = scheduledAt;
+    booking.channel = BookingChannel.WALK_IN;
+    booking.staffId = staffId ?? '';
+    booking.status = BookingStatus.CONFIRMED;
+    booking.waiverAccepted = true;
+    booking.waiverAcceptedAt = new Date();
+
     return this.bookings.save(booking);
   }
 
@@ -77,6 +112,10 @@ export class BookingsService {
     end.setDate(end.getDate() + 1);
     return this.bookings
       .createQueryBuilder('booking')
+      .leftJoinAndSelect('booking.service', 'service')
+      .leftJoinAndSelect('service.businessUnit', 'businessUnit')
+      .leftJoinAndSelect('booking.user', 'user')
+      .leftJoinAndSelect('booking.zone', 'zone')
       .where('booking.scheduledAt BETWEEN :start AND :end', { start, end })
       .orderBy('booking.scheduledAt', 'ASC')
       .getMany();
@@ -92,5 +131,92 @@ export class BookingsService {
 
   async markConfirmed(bookingId: string): Promise<void> {
     await this.bookings.update(bookingId, { status: BookingStatus.CONFIRMED });
+  }
+
+  async getRevenuePerHour() {
+    const rows = await this.findForToday();
+    const hours = rows.reduce((sum, b) => sum + (b.service?.durationMinutes ?? 0) / 60, 0);
+    const revenue = rows.reduce(
+      (sum, b) =>
+        sum + parseFloat(b.service?.price ?? '0') + parseFloat(b.travelFee ?? '0'),
+      0,
+    );
+    return {
+      bookings: rows.length,
+      occupiedHours: Number(hours.toFixed(2)),
+      revenue: revenue.toFixed(2),
+      revenuePerHour: hours > 0 ? (revenue / hours).toFixed(2) : '0.00',
+    };
+  }
+  // Â§3f â€” recurring bookings (fortnightly/monthly base-load clients)
+  async findRecurring(): Promise<Booking[]> {
+    return this.bookings
+      .createQueryBuilder('booking')
+      .leftJoinAndSelect('booking.service', 'service')
+      .leftJoinAndSelect('service.businessUnit', 'businessUnit')
+      .leftJoinAndSelect('booking.user', 'user')
+      .leftJoinAndSelect('booking.zone', 'zone')
+      .where('booking.recurring = :r', { r: true })
+      .orderBy('booking.scheduledAt', 'ASC')
+      .getMany();
+  }
+
+  async setRecurring(bookingId: string, recurring: boolean, recurrenceRule?: string | null): Promise<Booking> {
+    const booking = await this.bookings.findOneByOrFail({ id: bookingId });
+    booking.recurring = recurring;
+    booking.recurrenceRule = recurring ? (recurrenceRule ?? booking.recurrenceRule ?? 'FORTNIGHTLY') : null;
+    return this.bookings.save(booking);
+  }
+  // Â§3f â€” daily cron at 06:00 that expands recurring bookings 14 days ahead
+  @Cron('0 6 * * *')
+  async expandRecurring(): Promise<void> {
+    try {
+      const recurring = await this.bookings.find({
+        where: { recurring: true },
+        relations: ['user', 'service', 'zone'],
+      });
+
+      const horizon = new Date();
+      horizon.setDate(horizon.getDate() + 14);
+
+      for (const b of recurring) {
+        const rule = (b.recurrenceRule || 'FORTNIGHTLY').toUpperCase();
+        const days = rule === 'MONTHLY' ? 30 : 14;
+        const next = new Date(b.scheduledAt);
+        while (next <= horizon) {
+          next.setDate(next.getDate() + days);
+        }
+        const candidate = new Date(next);
+        candidate.setDate(candidate.getDate() - days);
+        if (candidate <= horizon && candidate > new Date()) {
+          const exists = await this.bookings.findOneBy({
+            user: { id: b.user.id },
+            service: { id: b.service.id },
+            scheduledAt: candidate,
+          });
+          if (!exists) {
+            const fresh = this.bookings.create({
+              user: b.user,
+              service: b.service,
+              zone: b.zone,
+              zoneId: b.zoneId,
+              address: b.address,
+              travelFee: b.travelFee,
+              scheduledAt: candidate,
+              channel: b.channel,
+              status: BookingStatus.PENDING,
+              recurring: true,
+              recurrenceRule: b.recurrenceRule,
+            });
+            await this.bookings.save(fresh);
+            console.log(
+              `[Cron] Created recurring booking for ${b.user.phone} — ${b.service.name} on ${candidate.toISOString()}`,
+            );
+          }
+        }
+      }
+    } catch (err) {
+      console.error('[Cron error]', err);
+    }
   }
 }

@@ -1,16 +1,20 @@
-﻿import 'reflect-metadata';
+import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { config } from 'dotenv';
 import { BusinessUnit } from '../business-units/business-unit.entity';
 import { Service } from '../services/service.entity';
 import { Zone } from '../services/zone.entity';
+import { Staff, StaffRole } from '../auth/staff.entity';
+import { Equipment, EquipmentType } from '../equipment/equipment.entity';
+import { CostEntry, CostCategory, CostFrequency } from '../costs/cost-entry.entity';
+import * as bcrypt from 'bcrypt';
 
 config();
 
 const dataSource = new DataSource({
   type: 'postgres',
   url: process.env.DATABASE_URL,
-  entities: [BusinessUnit, Service, Zone],
+  entities: [BusinessUnit, Service, Zone, Equipment, CostEntry, Staff],
   synchronize: true,
 });
 
@@ -117,7 +121,83 @@ async function main() {
   }
   console.log(`zones synced: ${zones.length}`);
 
-  await dataSource.destroy();
+    // Seed staff owner
+  const staffRepo = dataSource.getRepository(Staff);
+  const ownerEmail = process.env.SEED_OWNER_EMAIL || 'owner@dakesliv.com';
+  const ownerPassword = process.env.SEED_OWNER_PASSWORD || 'changeme123';
+  const ownerName = process.env.SEED_OWNER_NAME || 'Dakesliv Owner';
+  const existingOwner = await staffRepo.findOneBy({ email: ownerEmail });
+  if (!existingOwner) {
+    const passwordHash = await bcrypt.hash(ownerPassword, 10);
+    await staffRepo.save(staffRepo.create({
+      email: ownerEmail,
+      name: ownerName,
+      passwordHash,
+      role: StaffRole.OWNER,
+      isActive: true,
+    }));
+    console.log(`+ staff owner: ${ownerEmail}`);
+  } else {
+    console.log(`= staff owner: ${ownerEmail}`);
+  }
+
+
+  // Seed equipment (PDF §4.1, §7.3)
+  const eqRepo = dataSource.getRepository(Equipment);
+  const today = new Date();
+  const in14 = new Date(today); in14.setDate(in14.getDate() + 14);
+  const equipment = [
+    { name: 'Wahl 1400 primary', type: EquipmentType.CLIPPER, isBackup: false, notes: 'Professional-grade primary clipper' },
+    { name: 'Wahl backup clipper', type: EquipmentType.CLIPPER, isBackup: true, notes: 'Essential redundancy — PDF §7.3' },
+    { name: 'Beard trimmer', type: EquipmentType.TRIMMER, isBackup: false, notes: null },
+    { name: 'Straight razor kit', type: EquipmentType.RAZOR, isBackup: false, notes: 'Single-use blades only' },
+    { name: 'UV steriliser cabinet', type: EquipmentType.STERILISER, isBackup: false, notes: 'Portable UV steriliser — PDF §7.1b' },
+  ];
+  for (const e of equipment) {
+    const exists = await eqRepo.findOneBy({ name: e.name });
+    if (!exists) {
+      await eqRepo.save(eqRepo.create({
+        ...e,
+        purchasedAt: today,
+        lastServicedAt: today,
+        nextServiceAt: in14,
+        isActive: true,
+      }));
+    }
+  }
+  console.log(`equipment synced: ${equipment.length}`);
+
+  // Seed costs (PDF §4.1 startup, §4.2 recurring)
+  const costRepo = dataSource.getRepository(CostEntry);
+  const costs = [
+    // §4.1 Startup
+    { category: CostCategory.STARTUP, item: 'Wahl 1400 primary clipper', amount: '12500.00', frequency: CostFrequency.ONE_TIME },
+    { category: CostCategory.STARTUP, item: 'Backup clipper', amount: '5000.00', frequency: CostFrequency.ONE_TIME },
+    { category: CostCategory.STARTUP, item: 'Straight razor kit + blades', amount: '3000.00', frequency: CostFrequency.ONE_TIME },
+    { category: CostCategory.STARTUP, item: 'Combs, brushes, capes', amount: '3000.00', frequency: CostFrequency.ONE_TIME },
+    { category: CostCategory.STARTUP, item: 'Portable steriliser / UV cabinet', amount: '5000.00', frequency: CostFrequency.ONE_TIME },
+    { category: CostCategory.STARTUP, item: 'Towels (hot/cold)', amount: '2000.00', frequency: CostFrequency.ONE_TIME },
+    { category: CostCategory.STARTUP, item: 'Initial consumables', amount: '2500.00', frequency: CostFrequency.ONE_TIME },
+    { category: CostCategory.STARTUP, item: 'Branding / carry case', amount: '15000.00', frequency: CostFrequency.ONE_TIME },
+    { category: CostCategory.STARTUP, item: 'Insurance (annual)', amount: '20000.00', frequency: CostFrequency.ANNUAL },
+    { category: CostCategory.STARTUP, item: 'Business registration & permits', amount: '15000.00', frequency: CostFrequency.ONE_TIME },
+    { category: CostCategory.STARTUP, item: 'Initial marketing (photos, social)', amount: '8000.00', frequency: CostFrequency.ONE_TIME },
+    { category: CostCategory.STARTUP, item: 'Working capital buffer', amount: '30000.00', frequency: CostFrequency.ONE_TIME },
+    // §4.2 Recurring
+    { category: CostCategory.RECURRING, item: 'Machine servicing', amount: '1000.00', frequency: CostFrequency.MONTHLY },
+    { category: CostCategory.RECURRING, item: 'Consumables (spirit, shave cream, etc.)', amount: '4000.00', frequency: CostFrequency.MONTHLY },
+    { category: CostCategory.RECURRING, item: 'Laundry (towels/capes)', amount: '3000.00', frequency: CostFrequency.MONTHLY },
+    { category: CostCategory.RECURRING, item: 'Fuel / transport / ferry', amount: '8000.00', frequency: CostFrequency.MONTHLY },
+    { category: CostCategory.RECURRING, item: 'Insurance (amortised)', amount: '1875.00', frequency: CostFrequency.MONTHLY },
+    { category: CostCategory.RECURRING, item: 'Phone/data/booking software', amount: '2250.00', frequency: CostFrequency.MONTHLY },
+    { category: CostCategory.RECURRING, item: 'Marketing (ongoing)', amount: '3500.00', frequency: CostFrequency.MONTHLY },
+  ];
+  for (const cost of costs) {
+    const exists = await costRepo.findOneBy({ item: cost.item });
+    if (!exists) await costRepo.save(costRepo.create(cost));
+  }
+  console.log(`costs synced: ${costs.length}`);
+await dataSource.destroy();
   console.log('Done.');
 }
 

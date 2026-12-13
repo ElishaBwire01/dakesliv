@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { staffApiFetch, formatKes, AdminBooking } from "@/lib/admin-api";
+import { zoneRisks, riskColour } from "@/lib/zone-risks";
+import RevenueWidget from "./_components/RevenueWidget";
+import HygieneWidget from "./_components/HygieneWidget";
+import EquipmentWidget from "./_components/EquipmentWidget";
 
 export default function AdminHomePage() {
   const router = useRouter();
@@ -31,6 +35,12 @@ export default function AdminHomePage() {
           <h1 className="mt-1 font-[family-name:var(--font-display)] text-3xl text-[var(--charcoal-text)]">
             {new Date().toLocaleDateString("en-KE", { weekday: "long", day: "numeric", month: "long" })}
           </h1>
+
+      <div className="mt-6"><RevenueWidget /></div>
+
+      <div className="mt-4"><HygieneWidget /></div>
+
+      <div className="mt-4"><EquipmentWidget /></div>
         </div>
         <a
           href="/admin/walk-in"
@@ -60,7 +70,7 @@ export default function AdminHomePage() {
                 <p className="font-medium text-[var(--charcoal-text)]">
                   {new Date(b.scheduledAt).toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit" })}
                   {" — "}
-                  {b.service.name}
+                  {b.service?.name ?? "Unknown service"}
                 </p>
                 <p className="mt-0.5 text-xs text-[var(--charcoal-text)]/60">
                   {b.user?.name ?? "Unknown customer"} · {b.user?.phone ?? "—"} · {b.service?.businessUnit?.name ?? "—"}
@@ -77,8 +87,13 @@ export default function AdminHomePage() {
                   {b.channel === "walk_in" ? "Walk-in" : "Online"}
                 </span>
                 <span className="text-sm font-medium text-[var(--gold-dim)]">
-                  {formatKes(b.service.price)}
+                  {formatKes(b.service?.price ?? "0")}
                 </span>
+                {zoneRisks(b.zone?.name, new Date(b.scheduledAt)).map((r, i) => (
+                  <span key={i} className={`mt-1 block rounded border px-2 py-0.5 text-[10px] ${riskColour(r.level)}`}>
+                    {r.level === "critical" ? "🔴" : r.level === "warn" ? "⚠️" : "ℹ️"} {r.message}
+                  </span>
+                ))}
               </div>
             </div>
           ))}

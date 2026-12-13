@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtModule } from '@nestjs/jwt';
 import { Payment } from './payment.entity';
 import { PaymentsService } from './payments.service';
+import { MailService } from '../auth/mail.service';
 import { PaymentsController } from './payments.controller';
 import { InvoicingModule } from '../invoicing/invoicing.module';
 import { FoundationModule } from '../foundation/foundation.module';
@@ -18,7 +19,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
     JwtModule.register({ secret: process.env.JWT_SECRET }),
   ],
   controllers: [PaymentsController],
-  providers: [PaymentsService, JwtAuthGuard],
+  providers: [ MailService,PaymentsService, JwtAuthGuard],
   exports: [PaymentsService],
 })
 export class PaymentsModule {}
