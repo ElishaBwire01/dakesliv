@@ -10,15 +10,19 @@ exports.ServicesModule = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const service_entity_1 = require("./service.entity");
+const zone_entity_1 = require("./zone.entity");
 const services_controller_1 = require("./services.controller");
+const zones_service_1 = require("./zones.service");
+const zones_controller_1 = require("./zones.controller");
 let ServicesModule = class ServicesModule {
 };
 exports.ServicesModule = ServicesModule;
 exports.ServicesModule = ServicesModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([service_entity_1.Service])],
-        controllers: [services_controller_1.ServicesController],
-        exports: [typeorm_1.TypeOrmModule],
+        imports: [typeorm_1.TypeOrmModule.forFeature([service_entity_1.Service, zone_entity_1.Zone])],
+        controllers: [services_controller_1.ServicesController, zones_controller_1.ZonesController],
+        providers: [zones_service_1.ZonesService],
+        exports: [zones_service_1.ZonesService],
     })
 ], ServicesModule);
 //# sourceMappingURL=services.module.js.map

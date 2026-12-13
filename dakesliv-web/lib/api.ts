@@ -81,3 +81,24 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   }
   return res.json();
 }
+
+
+export type ApiZone = {
+  id: string;
+  name: string;
+  label: string;
+  areas: string;
+  travelFee: string;
+  minBooking: string;
+  sortOrder: number;
+};
+
+export async function fetchZones(): Promise<ApiZone[]> {
+  try {
+    const res = await fetch(`${API_URL}/zones`, { cache: 'no-store' });
+    if (!res.ok) return [];
+    return res.json();
+  } catch {
+    return [];
+  }
+}

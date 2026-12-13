@@ -1,16 +1,14 @@
 import { Column, CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { User } from '../auth/user.entity';
 import { Service } from '../services/service.entity';
+import { Zone } from '../services/zone.entity';
 
 export enum BookingStatus {
   PENDING = 'pending',
   CONFIRMED = 'confirmed',
   CANCELLED = 'cancelled',
-  COMPLETED = 'completed',
 }
 
-// How the booking was created — matters for reporting and for the front-desk
-// walk-in flow discussed for the admin panel.
 export enum BookingChannel {
   ONLINE = 'online',
   WALK_IN = 'walk_in',
@@ -27,6 +25,18 @@ export class Booking {
   @ManyToOne(() => Service, { eager: true })
   service: Service;
 
+  @ManyToOne(() => Zone, { eager: true, nullable: true })
+  zone: Zone | null;
+
+  @Column({ nullable: true })
+  zoneId: string;
+
+  @Column({ nullable: true })
+  address: string;
+
+  @Column('decimal', { precision: 10, scale: 2, default: 0 })
+  travelFee: string;
+
   @Column({ type: 'timestamptz' })
   scheduledAt: Date;
 
@@ -36,10 +46,25 @@ export class Booking {
   @Column({ type: 'enum', enum: BookingChannel, default: BookingChannel.ONLINE })
   channel: BookingChannel;
 
-  // Set only for walk-in bookings created from the admin panel.
   @Column({ nullable: true })
-  staffId?: string;
+  staffId: string;
 
   @CreateDateColumn()
   createdAt: Date;
-}
+
+  // ---- Compliance / recurring (research report §7.2, §7.1e, §3f) ----
+
+  @Column({ type: 'boolean', default: false })
+  waiverAccepted: boolean;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  waiverAcceptedAt: Date | null;
+
+  @Column({ type: 'text', nullable: true })
+  skinConditions: string | null;
+
+  @Column({ type: 'boolean', default: false })
+  recurring: boolean;
+
+  @Column({ type: 'text', nullable: true })
+  recurrenceRule: string | null;}

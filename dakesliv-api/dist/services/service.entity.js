@@ -20,21 +20,33 @@ __decorate([
     __metadata("design:type", String)
 ], Service.prototype, "id", void 0);
 __decorate([
-    (0, typeorm_1.ManyToOne)(() => business_unit_entity_1.BusinessUnit, (unit) => unit.services, { eager: true }),
-    __metadata("design:type", business_unit_entity_1.BusinessUnit)
-], Service.prototype, "businessUnit", void 0);
-__decorate([
     (0, typeorm_1.Column)(),
     __metadata("design:type", String)
 ], Service.prototype, "name", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ nullable: true }),
+    __metadata("design:type", String)
+], Service.prototype, "description", void 0);
 __decorate([
     (0, typeorm_1.Column)('decimal', { precision: 10, scale: 2 }),
     __metadata("design:type", String)
 ], Service.prototype, "price", void 0);
 __decorate([
-    (0, typeorm_1.Column)(),
+    (0, typeorm_1.Column)({ type: 'int', default: 0 }),
     __metadata("design:type", Number)
 ], Service.prototype, "durationMinutes", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], Service.prototype, "tier", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], Service.prototype, "isEvent", void 0);
+__decorate([
+    (0, typeorm_1.ManyToOne)(() => business_unit_entity_1.BusinessUnit, (unit) => unit.services),
+    __metadata("design:type", business_unit_entity_1.BusinessUnit)
+], Service.prototype, "businessUnit", void 0);
 exports.Service = Service = __decorate([
     (0, typeorm_1.Entity)('services')
 ], Service);

@@ -1,18 +1,26 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-require("dotenv/config");
+require("reflect-metadata");
 const typeorm_1 = require("typeorm");
+const dotenv_1 = require("dotenv");
 const business_unit_entity_1 = require("../business-units/business-unit.entity");
 const service_entity_1 = require("../services/service.entity");
-const seedData = [
+const zone_entity_1 = require("../services/zone.entity");
+(0, dotenv_1.config)();
+const dataSource = new typeorm_1.DataSource({
+    type: 'postgres',
+    url: process.env.DATABASE_URL,
+    entities: [business_unit_entity_1.BusinessUnit, service_entity_1.Service, zone_entity_1.Zone],
+    synchronize: true,
+});
+const units = [
     {
         unit: { name: 'Grooming & Wellness', slug: 'grooming' },
         services: [
-            { name: 'Haircut, skin fade & beard grooming', price: 1500, durationMinutes: 45 },
-            { name: 'Hair styling & braiding', price: 2500, durationMinutes: 90 },
-            { name: 'Manicure & pedicure', price: 2000, durationMinutes: 60 },
-            { name: 'Bridal package', price: 15000, durationMinutes: 180 },
-            { name: 'Massage & relaxation treatment', price: 3500, durationMinutes: 60 },
+            { name: 'The Essential Call-Out', price: 3500, durationMinutes: 45, tier: 1, isEvent: false },
+            { name: 'The Signature Groom', price: 5500, durationMinutes: 75, tier: 2, isEvent: false },
+            { name: 'The Concierge Experience', price: 9000, durationMinutes: 120, tier: 3, isEvent: false },
+            { name: 'The Tourist / Event Package', price: 12000, durationMinutes: 150, tier: 4, isEvent: true },
         ],
     },
     {
@@ -46,47 +54,64 @@ const seedData = [
         ],
     },
 ];
-async function seed() {
-    const dataSource = new typeorm_1.DataSource({
-        type: 'postgres',
-        url: process.env.DATABASE_URL,
-        entities: [business_unit_entity_1.BusinessUnit, service_entity_1.Service],
-        synchronize: false,
-    });
+const zones = [
+    { name: 'Zone 0', label: 'Nyali Core', areas: 'Nyali,Mkomani,Kongowea,Links Road', travelFee: '0.00', minBooking: '3000.00', sortOrder: 0 },
+    { name: 'Zone 1', label: 'North Coast Near', areas: 'Bamburi,Shanzu,Mtwapa,Kikambala', travelFee: '500.00', minBooking: '3500.00', sortOrder: 1 },
+    { name: 'Zone 2a', label: 'Island (Kizingo/Tudor)', areas: 'Kizingo,Tudor,Mombasa CBD', travelFee: '1000.00', minBooking: '5000.00', sortOrder: 2 },
+    { name: 'Zone 2b', label: 'Vipingo Ridge', areas: 'Vipingo Ridge', travelFee: '1500.00', minBooking: '5000.00', sortOrder: 3 },
+    { name: 'Zone 3', label: 'South Coast', areas: 'Likoni,Diani,Ukunda,Tiwi,Galu', travelFee: '3000.00', minBooking: '15000.00', sortOrder: 4 },
+    { name: 'Zone 4', label: 'Satellite / Overnight', areas: 'Watamu,Kilifi,Malindi', travelFee: '0.00', minBooking: '25000.00', sortOrder: 5 },
+];
+async function main() {
     await dataSource.initialize();
+    console.log('Connected. Seeding...');
     const unitRepo = dataSource.getRepository(business_unit_entity_1.BusinessUnit);
     const serviceRepo = dataSource.getRepository(service_entity_1.Service);
-    for (const { unit, services } of seedData) {
-        let businessUnit = await unitRepo.findOneBy({ slug: unit.slug });
-        if (!businessUnit) {
-            businessUnit = await unitRepo.save(unitRepo.create(unit));
-            console.log(`Created business unit: ${unit.name}`);
+    const zoneRepo = dataSource.getRepository(zone_entity_1.Zone);
+    for (const { unit, services } of units) {
+        let bu = await unitRepo.findOneBy({ slug: unit.slug });
+        if (!bu) {
+            bu = await unitRepo.save(unitRepo.create(unit));
+            console.log(`+ unit: ${unit.name}`);
+        }
+        else {
+            console.log(`= unit: ${unit.name}`);
         }
         for (const svc of services) {
-            const existing = await serviceRepo.findOne({
-                where: { name: svc.name, businessUnit: { id: businessUnit.id } },
-            });
+            const existing = await serviceRepo.findOneBy({ name: svc.name, businessUnit: { id: bu.id } });
+            const payload = {
+                name: svc.name,
+                price: svc.price.toFixed(2),
+                durationMinutes: svc.durationMinutes,
+                tier: svc.tier ?? 0,
+                isEvent: svc.isEvent ?? false,
+            };
             if (existing) {
-                existing.price = svc.price.toFixed(2);
-                existing.durationMinutes = svc.durationMinutes;
+                Object.assign(existing, payload);
                 await serviceRepo.save(existing);
             }
             else {
-                await serviceRepo.save(serviceRepo.create({
-                    businessUnit,
-                    name: svc.name,
-                    price: svc.price.toFixed(2),
-                    durationMinutes: svc.durationMinutes,
-                }));
+                await serviceRepo.save(serviceRepo.create({ ...payload, businessUnit: bu }));
             }
         }
-        console.log(`Seeded ${services.length} services for ${unit.name}`);
+        console.log(`  services synced: ${services.length}`);
     }
+    for (const z of zones) {
+        const existing = await zoneRepo.findOneBy({ name: z.name });
+        if (existing) {
+            Object.assign(existing, z);
+            await zoneRepo.save(existing);
+        }
+        else {
+            await zoneRepo.save(zoneRepo.create(z));
+        }
+    }
+    console.log(`zones synced: ${zones.length}`);
     await dataSource.destroy();
-    console.log('Seed complete.');
+    console.log('Done.');
 }
-seed().catch((err) => {
-    console.error('Seed failed:', err);
+main().catch((e) => {
+    console.error(e);
     process.exit(1);
 });
 //# sourceMappingURL=seed.js.map

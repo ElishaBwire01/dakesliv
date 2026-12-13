@@ -10,43 +10,43 @@ import { CurrentUser } from '../auth/current-user.decorator';
 export class BookingsController {
   constructor(private readonly bookings: BookingsService) {}
 
-  // The real public booking flow. Requires a valid customer session token —
-  // the booking is always created for whoever is actually signed in, never
-  // for a userId the client claims in the request body.
   @UseGuards(JwtAuthGuard)
   @Post()
   create(@Body() dto: CreateBookingDto, @CurrentUser() user: { id: string }) {
     return this.bookings.createFromIds(
       user.id,
       dto.serviceId,
-      new Date(dto.scheduledAt),
+      dto.zoneId,
+      dto.address,
+      dto.waiverAccepted,
+      dto.skinConditions,
+      dto.recurring,
+      dto.recurrenceRule,      new Date(dto.scheduledAt),
       BookingChannel.ONLINE,
     );
   }
 
-  // Front-desk flow from the admin panel — no staff auth guard yet (that
-  // system doesn't exist), so this is intentionally unguarded for now. Do
-  // not expose this route to the public internet without one; see the TODO
-  // on CreateWalkInBookingDto.
   @Post('walk-in')
   createWalkIn(@Body() dto: CreateWalkInBookingDto) {
     return this.bookings.createFromIds(
       dto.userId,
       dto.serviceId,
-      new Date(dto.scheduledAt),
+      dto.zoneId,
+      dto.address,
+      true,
+      undefined,
+      undefined,
+      undefined,      new Date(dto.scheduledAt),
       BookingChannel.WALK_IN,
       dto.staffId,
     );
   }
 
-  // Admin panel: front-desk "today's schedule" view.
   @Get('today')
   findToday() {
     return this.bookings.findForToday();
   }
 
-  // Booking confirmation / payment page needs this — ownership-checked so
-  // one customer can't view another's booking by guessing an id.
   @UseGuards(JwtAuthGuard)
   @Get(':id')
   async findOneForUser(@Param('id') id: string, @CurrentUser() user: { id: string }) {
@@ -57,8 +57,23 @@ export class BookingsController {
     return booking;
   }
 
-  // Admin panel: a business unit manager's bookings.
   @Get()
+  @Get('metrics/revenue-per-hour')
+  async revenuePerHour() {
+    const rows = await this.bookings.findForToday();
+    const hours = rows.reduce((sum, b) => sum + (b.service?.durationMinutes ?? 0) / 60, 0);
+    const revenue = rows.reduce(
+      (sum, b) => sum + parseFloat(b.service?.price ?? '0') + parseFloat(b.travelFee ?? '0'),
+      0,
+    );
+    return {
+      bookings: rows.length,
+      occupiedHours: Number(hours.toFixed(2)),
+      revenue: revenue.toFixed(2),
+      revenuePerHour: hours > 0 ? (revenue / hours).toFixed(2) : '0.00',
+    };
+  }
+
   findForUnit(@Query('businessUnitId') businessUnitId: string) {
     return this.bookings.findForUnit(businessUnitId);
   }

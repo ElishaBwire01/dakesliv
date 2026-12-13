@@ -25,10 +25,10 @@ let BookingsController = class BookingsController {
         this.bookings = bookings;
     }
     create(dto, user) {
-        return this.bookings.createFromIds(user.id, dto.serviceId, new Date(dto.scheduledAt), booking_entity_1.BookingChannel.ONLINE);
+        return this.bookings.createFromIds(user.id, dto.serviceId, dto.zoneId, dto.address, dto.waiverAccepted, dto.skinConditions, dto.recurring, dto.recurrenceRule, new Date(dto.scheduledAt), booking_entity_1.BookingChannel.ONLINE);
     }
     createWalkIn(dto) {
-        return this.bookings.createFromIds(dto.userId, dto.serviceId, new Date(dto.scheduledAt), booking_entity_1.BookingChannel.WALK_IN, dto.staffId);
+        return this.bookings.createFromIds(dto.userId, dto.serviceId, dto.zoneId, dto.address, true, undefined, undefined, undefined, new Date(dto.scheduledAt), booking_entity_1.BookingChannel.WALK_IN, dto.staffId);
     }
     findToday() {
         return this.bookings.findForToday();
@@ -39,6 +39,17 @@ let BookingsController = class BookingsController {
             throw new common_1.ForbiddenException("That booking doesn't belong to you.");
         }
         return booking;
+    }
+    async revenuePerHour() {
+        const rows = await this.bookings.findForToday();
+        const hours = rows.reduce((sum, b) => sum + (b.service?.durationMinutes ?? 0) / 60, 0);
+        const revenue = rows.reduce((sum, b) => sum + parseFloat(b.service?.price ?? '0') + parseFloat(b.travelFee ?? '0'), 0);
+        return {
+            bookings: rows.length,
+            occupiedHours: Number(hours.toFixed(2)),
+            revenue: revenue.toFixed(2),
+            revenuePerHour: hours > 0 ? (revenue / hours).toFixed(2) : '0.00',
+        };
     }
     findForUnit(businessUnitId) {
         return this.bookings.findForUnit(businessUnitId);
@@ -78,6 +89,12 @@ __decorate([
 ], BookingsController.prototype, "findOneForUser", null);
 __decorate([
     (0, common_1.Get)(),
+    (0, common_1.Get)('metrics/revenue-per-hour'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], BookingsController.prototype, "revenuePerHour", null);
+__decorate([
     __param(0, (0, common_1.Query)('businessUnitId')),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),

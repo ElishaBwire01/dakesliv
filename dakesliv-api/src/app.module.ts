@@ -13,6 +13,8 @@ import { FoundationModule } from './foundation/foundation.module';
 import { User } from './auth/user.entity';
 import { BusinessUnit } from './business-units/business-unit.entity';
 import { Service } from './services/service.entity';
+import { Zone } from './services/zone.entity';
+import { HygieneLog } from './services/hygiene-log.entity';
 import { Booking } from './bookings/booking.entity';
 import { Payment } from './payments/payment.entity';
 import { Invoice } from './invoicing/invoice.entity';
@@ -24,7 +26,9 @@ import { FoundationAllocation } from './foundation/foundation-allocation.entity'
     TypeOrmModule.forRoot({
       type: 'postgres',
       url: process.env.DATABASE_URL,
-      entities: [User, BusinessUnit, Service, Booking, Payment, Invoice, FoundationAllocation],
+      entities: [User, BusinessUnit, Service,
+        Zone,
+        HygieneLog, Booking, Payment, Invoice, FoundationAllocation],
       synchronize: process.env.NODE_ENV !== 'production', // use migrations in production
     }),
     AuthModule,
@@ -37,3 +41,4 @@ import { FoundationAllocation } from './foundation/foundation-allocation.entity'
   ],
 })
 export class AppModule {}
+

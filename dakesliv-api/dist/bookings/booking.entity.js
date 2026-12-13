@@ -13,12 +13,12 @@ exports.Booking = exports.BookingChannel = exports.BookingStatus = void 0;
 const typeorm_1 = require("typeorm");
 const user_entity_1 = require("../auth/user.entity");
 const service_entity_1 = require("../services/service.entity");
+const zone_entity_1 = require("../services/zone.entity");
 var BookingStatus;
 (function (BookingStatus) {
     BookingStatus["PENDING"] = "pending";
     BookingStatus["CONFIRMED"] = "confirmed";
     BookingStatus["CANCELLED"] = "cancelled";
-    BookingStatus["COMPLETED"] = "completed";
 })(BookingStatus || (exports.BookingStatus = BookingStatus = {}));
 var BookingChannel;
 (function (BookingChannel) {
@@ -41,6 +41,22 @@ __decorate([
     __metadata("design:type", service_entity_1.Service)
 ], Booking.prototype, "service", void 0);
 __decorate([
+    (0, typeorm_1.ManyToOne)(() => zone_entity_1.Zone, { eager: true, nullable: true }),
+    __metadata("design:type", Object)
+], Booking.prototype, "zone", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ nullable: true }),
+    __metadata("design:type", String)
+], Booking.prototype, "zoneId", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ nullable: true }),
+    __metadata("design:type", String)
+], Booking.prototype, "address", void 0);
+__decorate([
+    (0, typeorm_1.Column)('decimal', { precision: 10, scale: 2, default: 0 }),
+    __metadata("design:type", String)
+], Booking.prototype, "travelFee", void 0);
+__decorate([
     (0, typeorm_1.Column)({ type: 'timestamptz' }),
     __metadata("design:type", Date)
 ], Booking.prototype, "scheduledAt", void 0);
@@ -60,6 +76,26 @@ __decorate([
     (0, typeorm_1.CreateDateColumn)(),
     __metadata("design:type", Date)
 ], Booking.prototype, "createdAt", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], Booking.prototype, "waiverAccepted", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'timestamptz', nullable: true }),
+    __metadata("design:type", Object)
+], Booking.prototype, "waiverAcceptedAt", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], Booking.prototype, "skinConditions", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], Booking.prototype, "recurring", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], Booking.prototype, "recurrenceRule", void 0);
 exports.Booking = Booking = __decorate([
     (0, typeorm_1.Entity)('bookings')
 ], Booking);

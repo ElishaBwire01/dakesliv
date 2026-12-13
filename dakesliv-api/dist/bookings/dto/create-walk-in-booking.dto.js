@@ -23,12 +23,31 @@ __decorate([
     __metadata("design:type", String)
 ], CreateWalkInBookingDto.prototype, "serviceId", void 0);
 __decorate([
+    (0, class_validator_1.IsUUID)(),
+    __metadata("design:type", String)
+], CreateWalkInBookingDto.prototype, "zoneId", void 0);
+__decorate([
     (0, class_validator_1.IsDateString)(),
     __metadata("design:type", String)
 ], CreateWalkInBookingDto.prototype, "scheduledAt", void 0);
 __decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(500),
+    __metadata("design:type", String)
+], CreateWalkInBookingDto.prototype, "address", void 0);
+__decorate([
     (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsUUID)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], CreateWalkInBookingDto.prototype, "customerName", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], CreateWalkInBookingDto.prototype, "customerPhone", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], CreateWalkInBookingDto.prototype, "staffId", void 0);
 //# sourceMappingURL=create-walk-in-booking.dto.js.map
