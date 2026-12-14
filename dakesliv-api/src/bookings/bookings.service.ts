@@ -72,15 +72,39 @@ export class BookingsService {
     staffId?: string,
     customerEmail?: string,
   ): Promise<Booking> {
-    // Find or create the customer by phone
     const phone = customerPhone.trim();
+    const emailLower = customerEmail?.trim().toLowerCase();
+
+    // 1. Try to find by phone first
     let user = await this.users.findOneBy({ phone });
+
+    // 2. If not found, try by email — merge phone + email accounts
+    if (!user && emailLower) {
+      user = await this.users.findOneBy({ email: emailLower });
+      if (user && !user.phone) {
+        user.phone = phone;
+        user = await this.users.save(user);
+      }
+    }
+
+    // 3. If still not found — create new user
     if (!user) {
       const newUser = new User();
       newUser.phone = phone;
       newUser.name = customerName ?? 'Walk-in Customer';
+      if (emailLower) {
+        newUser.email = emailLower;
+      }
       user = await this.users.save(newUser);
+    } else if (!user.email && emailLower) {
+      // Existing user (by phone) has no email — add it
+      user.email = emailLower;
+      if (customerName?.trim() && !user.name) {
+        user.name = customerName.trim();
+      }
+      user = await this.users.save(user);
     }
+
 
     const service = await this.services.findOneByOrFail({ id: serviceId });
     const zone = await this.zones.findOneByOrFail({ id: zoneId });
@@ -163,7 +187,7 @@ export class BookingsService {
       revenuePerHour: hours > 0 ? (revenue / hours).toFixed(2) : '0.00',
     };
   }
-  // Ã‚Â§3f Ã¢â‚¬â€ recurring bookings (fortnightly/monthly base-load clients)
+  // Ãƒâ€šÃ‚Â§3f ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â recurring bookings (fortnightly/monthly base-load clients)
   async findRecurring(): Promise<Booking[]> {
     return this.bookings
       .createQueryBuilder('booking')
@@ -182,7 +206,7 @@ export class BookingsService {
     booking.recurrenceRule = recurring ? (recurrenceRule ?? booking.recurrenceRule ?? 'FORTNIGHTLY') : null;
     return this.bookings.save(booking);
   }
-  // Ã‚Â§3f Ã¢â‚¬â€ daily cron at 06:00 that expands recurring bookings 14 days ahead
+  // Ãƒâ€šÃ‚Â§3f ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â daily cron at 06:00 that expands recurring bookings 14 days ahead
   @Cron('0 6 * * *')
   async expandRecurring(): Promise<void> {
     try {
@@ -225,7 +249,7 @@ export class BookingsService {
             });
             await this.bookings.save(fresh);
             console.log(
-              `[Cron] Created recurring booking for ${b.user.phone} â€” ${b.service.name} on ${candidate.toISOString()}`,
+              `[Cron] Created recurring booking for ${b.user.phone} Ã¢â‚¬â€ ${b.service.name} on ${candidate.toISOString()}`,
             );
           }
         }

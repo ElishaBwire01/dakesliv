@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, Injectable, Logger } from '@nestjs/common';
+﻿import { BadGatewayException, BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import IntaSend from 'intasend-node';
@@ -9,12 +9,12 @@ import { Booking, BookingStatus } from '../bookings/booking.entity';
 import { BookingsService } from '../bookings/bookings.service';
 import { MailService } from '../auth/mail.service';
 
-const FOUNDATION_PERCENTAGE = 0.03; // 3% — confirm the real figure with the client
+const FOUNDATION_PERCENTAGE = 0.03; // 3% â€” confirm the real figure with the client
 
 @Injectable()
 export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
-  // Lazily created — see getClient(). Same reasoning as MailService's
+  // Lazily created â€” see getClient(). Same reasoning as MailService's
   // SMTP transporter: creating this eagerly would risk crashing the
   // whole app on startup if the IntaSend keys are missing or wrong, rather
   // than failing just the one payment attempt that needs them.
@@ -32,11 +32,11 @@ export class PaymentsService {
     const { INTASEND_PUBLISHABLE_KEY, INTASEND_SECRET_KEY } = process.env;
     if (!INTASEND_PUBLISHABLE_KEY || !INTASEND_SECRET_KEY) {
       throw new Error(
-        "IntaSend isn't configured — set INTASEND_PUBLISHABLE_KEY and INTASEND_SECRET_KEY in .env.",
+        "IntaSend isn't configured â€” set INTASEND_PUBLISHABLE_KEY and INTASEND_SECRET_KEY in .env.",
       );
     }
     if (!this.client) {
-      // Third argument is "test mode" — true outside production so nobody
+      // Third argument is "test mode" â€” true outside production so nobody
       // accidentally takes real M-Pesa payments from a dev machine.
       this.client = new IntaSend(
         INTASEND_PUBLISHABLE_KEY,
@@ -49,11 +49,11 @@ export class PaymentsService {
 
   /**
    * Starts a payment for a booking.
-   *  - CASH is confirmed immediately (front-desk/admin panel only — see
+   *  - CASH is confirmed immediately (front-desk/admin panel only â€” see
    *    PaymentsController, which rejects CASH on the customer-facing route).
    *  - MPESA triggers a real STK Push via IntaSend: the customer gets a
    *    prompt on their phone, and IntaSend calls our webhook
-   *    (POST /payments/webhook/intasend) once they approve or decline it —
+   *    (POST /payments/webhook/intasend) once they approve or decline it â€”
    *    see confirm() below for what happens next.
    *  - CARD isn't wired up yet (see the TODO below).
    */
@@ -91,7 +91,7 @@ export class PaymentsService {
           api_ref: saved.id,
         });
         // Store IntaSend's own invoice id for reconciliation against their
-        // dashboard/statements — previously this field existed on the
+        // dashboard/statements â€” previously this field existed on the
         // entity but was never actually populated.
         const invoiceId = response?.invoice?.invoice_id;
         if (invoiceId) {
@@ -110,9 +110,9 @@ export class PaymentsService {
     }
 
     if (method === PaymentMethod.CARD) {
-      // TODO: implement IntaSend's Checkout Link API for card payments —
+      // TODO: implement IntaSend's Checkout Link API for card payments â€”
       // different flow (redirect-based) from the STK Push above.
-      throw new Error('Card payments are not wired up yet — use M-Pesa or cash for now.');
+      throw new Error('Card payments are not wired up yet â€” use M-Pesa or cash for now.');
     }
 
     return saved;
@@ -135,21 +135,34 @@ export class PaymentsService {
     await this.invoicing.createFromPayment(payment);
     await this.foundation.allocateFromPayment(payment, FOUNDATION_PERCENTAGE);
     await this.bookings.markConfirmed(payment.booking.id);
-    // Fire-and-forget booking confirmation email (§1.3, §6)
+    // Fire-and-forget booking confirmation email (Â§1.3, Â§6)
     if (payment.booking.user?.email) {
       this.mail.sendBookingConfirmation({
         to: payment.booking.user.email,
         customerName: payment.booking.user.name ?? 'Customer',
         serviceName: payment.booking.service.name,
         scheduledAt: new Date(payment.booking.scheduledAt),
-        address: payment.booking.address ?? '—',
+        address: payment.booking.address ?? 'â€”',
         zoneName: payment.booking.zone?.name ?? null,
         amount: payment.booking.service.price,
         travelFee: payment.booking.travelFee ?? '0',
       }).catch((e: Error) => this.logger.warn(`Confirmation email failed: ${e.message}`));
+
+      // Payment receipt — formal document with VAT + Foundation
+      const totalPaid = parseFloat(payment.amount);
+      this.mail.sendPaymentReceipt({
+        to: payment.booking.user.email,
+        customerName: payment.booking.user.name ?? 'Customer',
+        serviceName: payment.booking.service.name,
+        amount: payment.booking.service.price,
+        travelFee: payment.booking.travelFee ?? '0',
+        method: payment.method,
+        vatAmount: (totalPaid * 0.16).toFixed(2),
+        foundationAmount: (totalPaid * 0.03).toFixed(2),
+      }).catch((e: Error) => this.logger.warn(`Receipt email failed: ${e.message}`));
     }
     // Keep the in-memory object consistent with what markConfirmed() just
-    // wrote to the database — without this, the response returned to the
+    // wrote to the database â€” without this, the response returned to the
     // caller shows the booking's stale pre-update status (still PENDING),
     // even though the real database row is correctly CONFIRMED.
     payment.booking.status = BookingStatus.CONFIRMED;
@@ -162,10 +175,10 @@ export class PaymentsService {
   }
 
   /**
-   * Records a walk-in payment collected in person at the office — cash, or
+   * Records a walk-in payment collected in person at the office â€” cash, or
    * M-Pesa paid directly to the business till/paybill outside this system.
    * Either way, the money has already changed hands by the time staff
-   * enters this, so it always confirms immediately — never triggers an
+   * enters this, so it always confirms immediately â€” never triggers an
    * STK Push (there's no point pushing a payment request to someone
    * standing right in front of you).
    */
