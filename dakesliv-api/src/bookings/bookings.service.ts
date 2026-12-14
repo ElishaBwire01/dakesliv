@@ -21,6 +21,7 @@ export class BookingsService {
     serviceId: string,
     zoneId: string,
     address: string,
+    waiverAccepted: boolean,
     scheduledAt: Date,
     channel: BookingChannel = BookingChannel.ONLINE,
     staffId?: string,
@@ -28,6 +29,10 @@ export class BookingsService {
     const user = await this.users.findOneByOrFail({ id: userId });
     const service = await this.services.findOneByOrFail({ id: serviceId });
     const zone = await this.zones.findOneByOrFail({ id: zoneId });
+
+    if (!waiverAccepted) {
+      throw new BadRequestException('Waiver must be accepted before booking.');
+    }
 
     const total = parseFloat(service.price) + parseFloat(zone.travelFee);
     const min = parseFloat(zone.minBooking);
@@ -59,6 +64,7 @@ export class BookingsService {
     serviceId: string,
     zoneId: string,
     address: string,
+    waiverAccepted: boolean,
     scheduledAt: Date,
     staffId?: string,
   ): Promise<Booking> {
@@ -74,6 +80,10 @@ export class BookingsService {
 
     const service = await this.services.findOneByOrFail({ id: serviceId });
     const zone = await this.zones.findOneByOrFail({ id: zoneId });
+
+    if (!waiverAccepted) {
+      throw new BadRequestException('Waiver must be accepted before booking.');
+    }
 
     const total = parseFloat(service.price) + parseFloat(zone.travelFee);
     const min = parseFloat(zone.minBooking);
@@ -97,6 +107,7 @@ export class BookingsService {
     booking.status = BookingStatus.CONFIRMED;
     booking.waiverAccepted = true;
     booking.waiverAcceptedAt = new Date();
+    booking.waiverAccepted = true;
 
     return this.bookings.save(booking);
   }

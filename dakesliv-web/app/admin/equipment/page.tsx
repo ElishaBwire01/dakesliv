@@ -3,10 +3,20 @@
 import { useEffect, useState } from "react";
 import { equipmentApi, Equipment, EquipmentSummary } from "@/lib/admin-api";
 
+function isServicedToday(iso: string | null | undefined): boolean {
+  if (!iso) return false;
+  const d = new Date(iso);
+  const now = new Date();
+  return d.getFullYear() === now.getFullYear() &&
+         d.getMonth() === now.getMonth() &&
+         d.getDate() === now.getDate();
+}
+
 export default function EquipmentPage() {
   const [items, setItems] = useState<Equipment[] | null>(null);
   const [summary, setSummary] = useState<EquipmentSummary | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [newName, setNewName] = useState("");
   const [newType, setNewType] = useState("clipper");
@@ -31,17 +41,40 @@ export default function EquipmentPage() {
     } catch { setErr("Couldn't add equipment."); }
   }
 
-  async function handleService(id: string) {
-    try { await equipmentApi.markServiced(id); refresh(); }
-    catch { setErr("Couldn't mark as serviced."); }
+  async function handleUnservice(id: string) {
+    try {
+      setErr(null);
+      setSuccess(null);
+      const updated = await equipmentApi.unservice(id);
+      setSuccess(`${updated.name ?? "Item"} reset - will show as "Mark serviced" again.`);
+      await refresh();
+    } catch (e) {
+      console.error("[Unservice] failed:", e);
+      setErr(`Couldn't undo: ${e instanceof Error ? e.message : 'unknown error'}`);
+    }
   }
+
+  async function handleService(id: string) {
+    try {
+      setErr(null);
+      setSuccess(null);
+      const updated = await equipmentApi.markServiced(id);
+      setSuccess(`${updated.name ?? "Item"} marked as serviced - next due ${updated.nextServiceAt ? new Date(updated.nextServiceAt).toLocaleDateString("en-KE") : "TBD"}`);
+      await refresh();
+    } catch (e) {
+      console.error("[Mark serviced] failed:", e);
+      setErr(`Couldn't mark as serviced: ${e instanceof Error ? e.message : "unknown error"}`);
+    }
+  }
+
+
 
   return (
     <div>
       <p className="font-[family-name:var(--font-label)] text-[12px] tracking-[0.25em] text-[var(--gold-dim)] uppercase">Operations</p>
       <h1 className="mt-1 font-[family-name:var(--font-display)] text-3xl text-[var(--charcoal-text)]">Equipment &amp; servicing</h1>
       <p className="mt-2 text-sm text-[var(--charcoal-text)]/60">
-        PDF §7.3 — servicing every 2 weeks. At least one fully functional backup clipper at all times.
+        PDF 7.3 - servicing every 2 weeks. At least one fully functional backup clipper at all times.
       </p>
 
       {summary && (
@@ -67,7 +100,7 @@ export default function EquipmentPage() {
 
       {summary && !summary.hasBackup && (
         <div className="mt-4 rounded-md border border-red-500/40 bg-red-50 px-4 py-3 text-sm text-red-800">
-          ⚠️ No active backup clipper — PDF §7.3 requires at least one.
+          (!)  No active backup clipper  PDF 7.3 requires at least one.
         </div>
       )}
 
@@ -92,7 +125,8 @@ export default function EquipmentPage() {
       )}
 
       {err && <p className="mt-4 text-sm text-red-700">{err}</p>}
-      {!items && !err && <p className="mt-8 text-sm opacity-50">Loading…</p>}
+      {success && <p className="mt-4 text-sm text-green-700">{success}</p>}
+      {!items && !err && <p className="mt-8 text-sm opacity-50">Loading</p>}
 
       {items && items.length > 0 && (
         <div className="mt-6 overflow-hidden rounded-md border border-[var(--paper-line)] bg-white">
@@ -115,15 +149,19 @@ export default function EquipmentPage() {
                     {it.isBackup && <span className="ml-2 rounded bg-yellow-100 px-1.5 py-0.5 text-[10px] uppercase text-yellow-800">Backup</span>}
                   </td>
                   <td className="px-4 py-2 text-xs opacity-70">{it.type}</td>
-                  <td className="px-4 py-2 text-xs">{it.lastServicedAt ? new Date(it.lastServicedAt).toLocaleDateString("en-KE") : "—"}</td>
-                  <td className="px-4 py-2 text-xs">{it.nextServiceAt ? new Date(it.nextServiceAt).toLocaleDateString("en-KE") : "—"}</td>
+                  <td className="px-4 py-2 text-xs">{it.lastServicedAt ? new Date(it.lastServicedAt).toLocaleDateString("en-KE") : ""}</td>
+                  <td className="px-4 py-2 text-xs">{it.nextServiceAt ? new Date(it.nextServiceAt).toLocaleDateString("en-KE") : ""}</td>
                   <td className="px-4 py-2">
                     {it.status === "overdue" && <span className="rounded bg-red-100 px-2 py-0.5 text-xs text-red-800">Overdue</span>}
                     {it.status === "due" && <span className="rounded bg-yellow-100 px-2 py-0.5 text-xs text-yellow-800">Due soon</span>}
                     {it.status === "ok" && <span className="rounded bg-green-100 px-2 py-0.5 text-xs text-green-800">OK</span>}
                   </td>
                   <td className="px-4 py-2">
+                    {isServicedToday(it.lastServicedAt) ? (
+                    <button onClick={() => handleUnservice(it.id)} className="rounded-sm border border-green-500/40 bg-green-50 px-2 py-1 text-xs text-green-800 hover:bg-green-100" title="Click to undo - reset servicing">Serviced </button>
+                  ) : (
                     <button onClick={() => handleService(it.id)} className="rounded-sm border border-[var(--gold-dim)] px-2 py-1 text-xs text-[var(--gold-dim)]">Mark serviced</button>
+                  )}
                   </td>
                 </tr>
               ))}

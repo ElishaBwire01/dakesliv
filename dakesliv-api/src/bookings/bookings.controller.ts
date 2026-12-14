@@ -19,7 +19,7 @@ export class BookingsController {
       dto.serviceId,
       dto.zoneId,
       dto.address,
-      new Date(dto.scheduledAt),
+      dto.waiverAccepted,      new Date(dto.scheduledAt),
       BookingChannel.ONLINE,
     );
   }
@@ -32,6 +32,7 @@ export class BookingsController {
       dto.serviceId,
       dto.zoneId,
       dto.address,
+      true,
       new Date(dto.scheduledAt),
       dto.staffId,
     );

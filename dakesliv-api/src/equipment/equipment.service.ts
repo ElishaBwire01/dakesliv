@@ -41,15 +41,13 @@ export class EquipmentService {
     notes?: string;
   }): Promise<Equipment> {
     const now = new Date();
-    const nextService = new Date(now);
-    nextService.setDate(nextService.getDate() + SERVICE_INTERVAL_DAYS);
 
     const item = this.items.create({
       name: input.name,
       type: input.type,
       purchasedAt: input.purchasedAt ? new Date(input.purchasedAt) : now,
-      lastServicedAt: now,
-      nextServiceAt: nextService,
+      lastServicedAt: null,
+      nextServiceAt: null,
       isBackup: input.isBackup ?? false,
       isActive: true,
       notes: input.notes ?? null,
@@ -110,4 +108,11 @@ export class EquipmentService {
       })),
     });
     console.log(`[Cron] Sent servicing reminder for ${due.length} items`);
+  }
+  async unservice(id: string): Promise<Equipment> {
+    const item = await this.items.findOneBy({ id });
+    if (!item) throw new NotFoundException('Equipment not found');
+    item.lastServicedAt = null;
+    item.nextServiceAt = null;
+    return this.items.save(item);
   }}

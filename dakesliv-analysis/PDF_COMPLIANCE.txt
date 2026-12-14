@@ -1,0 +1,53 @@
+﻿DAKESLIV PDF COMPLIANCE CHECK — 12/14/2026 16:57:41
+=================================================================
+
+[PASS] §2 — 4 grooming tiers seeded
+[PASS] §2.2 — Zone entity exists
+[PASS] §2.2 — 6 zones seeded
+[PASS] §2.2 — GET /zones endpoint
+[PASS] §2.3 — Minimum call-out enforced
+[PASS] §3 — Walk-in booking endpoint
+[PASS] §3f — Recurring fields on Booking
+[PASS] §3f — Recurring API route
+[PASS] §3f — Recurring cron
+[PASS] §4.1 — Cost entry entity
+[PASS] §4.1 — Startup costs seeded
+[PASS] §4.1 — Costs API
+[PASS] §4.2 — Recurring costs seeded
+[PASS] §4.2 — Costs summary endpoint
+[PASS] §4.3 — Revenue/hr endpoint
+[PASS] §4.3 — Revenue/hr widget (web)
+[PASS] §5.1 — Area-day schedule config
+[PASS] §5.1 — Area-day warning on book page
+[PASS] §7.4 — Zone risk flags lib
+[PASS] §7.4 — Risk flags on admin page
+[PASS] §6 — Scenario presets page
+[PASS] §6 — All 3 presets (Conservative/Base/Optimistic)
+[PASS] §7.1 — Hygiene entity (5 protocols)
+[PASS] §7.1 — Hygiene API controller
+[PASS] §7.1 — Hygiene admin page
+[PASS] §7.1 — Hygiene widget on /admin
+[PASS] §7.1 — Overdue detection (>2hrs)
+[PASS] §7.2 — Waiver field on Booking
+[PASS] §7.2 — Waiver enforced server-side
+[PASS] §7.2 — Waiver checkbox in UI
+[PASS] §7.3 — Equipment entity
+[PASS] §7.3 — Equipment API controller
+[PASS] §7.3 — Equipment admin page
+[PASS] §7.3 — Equipment widget
+[PASS] §7.3 — Servicing interval (14 days)
+[PASS] §7.3 — Backup clipper flag
+[PASS] §7.3 — Servicing reminder cron
+[PASS] §8 — Hero product on homepage
+[PASS] Cross-cutting — Booking flow (createFromIds)
+[PASS] Cross-cutting — Payment flow
+[PASS] Cross-cutting — Auth (JWT)
+[PASS] Cross-cutting — Staff auth
+[PASS] UI — Booking form (zone selector)
+[PASS] UI — Address field
+[PASS] UI — Skin conditions field
+[PASS] UI — Total preview
+[PASS] UI — Min call-out preview
+[PASS] Admin nav — 8 pages linked
+
+PASSED: 48/48  |  SCORE: 100%

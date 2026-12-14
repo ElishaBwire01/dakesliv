@@ -49,7 +49,11 @@ export async function staffApiFetch<T>(path: string, init?: RequestInit): Promis
     const text = await res.text().catch(() => "");
     throw new Error(text || `Request failed (${res.status})`);
   }
-  return res.json();
+  const _cl = res.headers.get("content-length");
+  if (res.status === 204 || _cl === "0") return undefined as T;
+  const _text = await res.text();
+  if (!_text) return undefined as T;
+  try { return JSON.parse(_text) as T; } catch { return _text as unknown as T; }
 }
 
 
@@ -126,7 +130,7 @@ export const equipmentApi = {
   create: (payload: { name: string; type: string; purchasedAt?: string; isBackup?: boolean; notes?: string }) =>
     staffApiFetch<Equipment>('/equipment', { method: 'POST', body: JSON.stringify(payload) }),
   markServiced: (id: string) => staffApiFetch<Equipment>(`/equipment/${id}/serviced`, { method: 'PATCH' }),
-  retire: (id: string) => staffApiFetch<Equipment>(`/equipment/${id}/retire`, { method: 'PATCH' }),
+  unservice: (id: string) => staffApiFetch<Equipment>(`/equipment/${id}/unserviced`, { method: 'PATCH' }),  retire: (id: string) => staffApiFetch<Equipment>(`/equipment/${id}/retire`, { method: 'PATCH' }),
 };
 
 // ---------- Costs (§4.1, §4.2) ----------

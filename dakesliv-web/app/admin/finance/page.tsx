@@ -10,6 +10,7 @@ export default function FinancePage() {
   const [entries, setEntries] = useState<CostEntry[] | null>(null);
   const [summary, setSummary] = useState<CostSummary | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [newItem, setNewItem] = useState("");
   const [newAmount, setNewAmount] = useState("");
@@ -38,14 +39,23 @@ export default function FinancePage() {
         frequency: newFreq,
       });
       setNewItem(""); setNewAmount(""); setNewFreq("monthly"); setShowAdd(false);
+      setSuccess('Cost entry added.');
       refresh();
     } catch { setErr("Couldn't add cost."); }
   }
 
   async function handleDelete(id: string) {
     if (!confirm("Delete this cost entry?")) return;
-    try { await costsApi.remove(id); refresh(); }
-    catch { setErr("Couldn't delete."); }
+    try {
+      setErr(null);
+      setSuccess(null);
+      await costsApi.remove(id);
+      setSuccess('Item deleted.');
+      await refresh();
+    } catch (e) {
+      setErr(`Couldn't delete: ${e instanceof Error ? e.message : 'unknown error'}`);
+      console.error('delete failed:', e);
+    }
   }
 
   return (
@@ -106,6 +116,7 @@ export default function FinancePage() {
       )}
 
       {err && <p className="mt-4 text-sm text-red-700">{err}</p>}
+      {success && <p className="mt-4 text-sm text-green-700">{success}</p>}
       {!entries && !err && <p className="mt-8 text-sm opacity-50">Loading…</p>}
 
       {entries && entries.length === 0 && (

@@ -49,6 +49,11 @@ export class EquipmentController {
     return this.equipment.markServiced(id);
   }
 
+  @Patch(':id/unserviced')
+  unservice(@Param('id') id: string) {
+    return this.equipment.unservice(id);
+  }
+
   @Patch(':id/retire')
   retire(@Param('id') id: string) {
     return this.equipment.retire(id);
