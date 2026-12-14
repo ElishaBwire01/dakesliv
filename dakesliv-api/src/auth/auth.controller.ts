@@ -19,7 +19,7 @@ export class AuthController {
 
   @Post('email/verify')
   verifyEmailOtp(@Body() dto: VerifyEmailOtpDto) {
-    return this.auth.verifyEmailOtp(dto.email, dto.code, dto.name);
+    return this.auth.verifyEmailOtp(dto.email, dto.code, dto.name, dto.phone);
   }
 
   // Google sign-in: body is { idToken } from the Google sign-in SDK/button.

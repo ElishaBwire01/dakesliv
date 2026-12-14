@@ -32,9 +32,10 @@ export class BookingsController {
       dto.serviceId,
       dto.zoneId,
       dto.address,
-      true,
+      dto.waiverAccepted ?? true,
       new Date(dto.scheduledAt),
       dto.staffId,
+      dto.customerEmail,
     );
   }
 

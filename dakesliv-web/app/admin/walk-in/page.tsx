@@ -15,6 +15,7 @@ export default function WalkInBookingPage() {
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [payMethod, setPayMethod] = useState<"cash" | "mpesa">("cash");
@@ -53,6 +54,7 @@ export default function WalkInBookingPage() {
         body: JSON.stringify({
           customerPhone: phone,
           customerName: name || undefined,
+          customerEmail: email || undefined,
           serviceId: selectedService.id,
           zoneId,
           address,
@@ -71,6 +73,7 @@ export default function WalkInBookingPage() {
       setSuccess(`Booking created and ${payMethod === "cash" ? "paid in cash" : "recorded"} — confirmed.`);
       setPhone("");
       setName("");
+      setEmail("");
       setDate("");
       setTime("");
       setAddress("");

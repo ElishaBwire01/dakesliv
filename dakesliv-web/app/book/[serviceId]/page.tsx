@@ -106,7 +106,7 @@ export default function BookServicePage({ params }: { params: Promise<{ serviceI
             </>
           ) : (
             <>
-              <p className="font-[family-name:var(--font-label)] text-[12px] tracking-[0.25em] text-[var(--gold-dim)] uppercase">{service.businessUnit.name}</p>
+              <p className="font-[family-name:var(--font-label)] text-[12px] tracking-[0.25em] text-[var(--gold-dim)] uppercase">{service.businessUnit?.name ?? 'Service'}</p>
               <h1 className="mt-3 font-[family-name:var(--font-display)] text-2xl text-[var(--charcoal-text)]">{service.name}</h1>
               <p className="mt-2 text-lg font-medium text-[var(--gold-dim)]">{formatKes(service.price)}</p>
 

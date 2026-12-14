@@ -11,16 +11,22 @@ export class ServicesController {
   @Get()
   findAll(@Query('businessUnitId') businessUnitId?: string) {
     if (businessUnitId) {
-      return this.services.find({ where: { businessUnit: { id: businessUnitId } } });
+      return this.services.find({
+        where: { businessUnit: { id: businessUnitId } },
+        relations: ['businessUnit'],
+      });
     }
-    return this.services.find();
+    return this.services.find({ relations: ['businessUnit'] });
   }
 
   // Public — powers the booking page, which needs one service's name/price
-  // without knowing which business unit it belongs to ahead of time.
+  // and its business unit.
   @Get(':id')
   async findOne(@Param('id') id: string) {
-    const service = await this.services.findOneBy({ id });
+    const service = await this.services.findOne({
+      where: { id },
+      relations: ['businessUnit'],
+    });
     if (!service) throw new NotFoundException('Service not found.');
     return service;
   }

@@ -140,4 +140,107 @@ See you soon!
     } catch {
       return null;
     }
+  }
+  /**
+   * "Booking created — complete your payment" reminder.
+   * Fires when an online booking is created but not yet paid.
+   */
+  async sendBookingCreated(opts: {
+    to: string;
+    customerName: string;
+    serviceName: string;
+    scheduledAt: Date;
+    address: string;
+    zoneName: string | null;
+    amount: string;
+    travelFee: string;
+  }): Promise<void> {
+    const transporter = this.getTransporterSafe();
+    if (!transporter) {
+      this.logger.warn(
+        `[Email skipped] SMTP not configured. Would have sent booking-created email to ${opts.to}.`,
+      );
+      return;
+    }
+    const total = (parseFloat(opts.amount) + parseFloat(opts.travelFee)).toFixed(2);
+    const when = opts.scheduledAt.toLocaleString('en-KE', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    try {
+      await transporter.sendMail({
+        from: process.env.MAIL_FROM || 'no-reply@dakesliv.com',
+        to: opts.to,
+        subject: 'Complete your DAKESLIV booking — payment pending',
+        text: `Hi ${opts.customerName},
+
+Thanks for booking with DAKESLIV. Your slot is reserved but payment is still pending.
+
+📅 ${when}
+📍 ${opts.address}${opts.zoneName ? ` (${opts.zoneName})` : ''}
+💼 ${opts.serviceName}
+💰 Total: KES ${total} (service KES ${opts.amount} + travel KES ${opts.travelFee})
+
+Complete payment to confirm your booking:
+${process.env.WEB_URL || 'http://localhost:3000'}/pay
+
+If you've already paid, you can ignore this message.
+
+— DAKESLIV`,
+      });
+      this.logger.log(`Booking-created email sent to ${opts.to}`);
+    } catch (err) {
+      this.logger.warn(`Booking-created email failed: ${(err as Error).message}`);
+    }
+  }
+
+  /**
+   * Payment receipt — send to walk-in or online customer after confirmation.
+   * Used when the customer paid in cash (walk-in) or via M-Pesa.
+   */
+  async sendPaymentReceipt(opts: {
+    to: string;
+    customerName: string;
+    serviceName: string;
+    amount: string;
+    travelFee: string;
+    method: string;
+    vatAmount: string;
+    foundationAmount: string;
+  }): Promise<void> {
+    const transporter = this.getTransporterSafe();
+    if (!transporter) {
+      this.logger.warn(
+        `[Email skipped] SMTP not configured. Would have sent receipt to ${opts.to}.`,
+      );
+      return;
+    }
+    const total = (parseFloat(opts.amount) + parseFloat(opts.travelFee)).toFixed(2);
+    try {
+      await transporter.sendMail({
+        from: process.env.MAIL_FROM || 'no-reply@dakesliv.com',
+        to: opts.to,
+        subject: 'DAKESLIV payment receipt',
+        text: `Hi ${opts.customerName},
+
+We've received your payment.
+
+💼 ${opts.serviceName}
+💰 Amount paid: KES ${total}
+   - Service: KES ${opts.amount}
+   - Travel: KES ${opts.travelFee}
+🧾 VAT (16%): KES ${opts.vatAmount}
+❤️ Foundation contribution: KES ${opts.foundationAmount}
+💳 Method: ${opts.method.toUpperCase()}
+
+A tax invoice will be sent once transmitted to KRA.
+
+Thank you for choosing DAKESLIV.
+
+— DAKESLIV`,
+      });
+      this.logger.log(`Payment receipt sent to ${opts.to}`);
+    } catch (err) {
+      this.logger.warn(`Receipt email failed: ${(err as Error).message}`);
+    }
   }}

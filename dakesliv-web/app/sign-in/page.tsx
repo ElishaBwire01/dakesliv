@@ -7,20 +7,8 @@ import Footer from "@/components/Footer";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
-// A short list is enough here — Kenya first (majority of traffic), then the
-// diaspora destinations the client's document specifically mentions
-// (destination weddings, diaspora celebrations). Extend as needed; consider
-// swapping to a searchable full country list (e.g. via libphonenumber-js)
-// as real volume grows.
-const countryCodes = [
-  { code: "+254", label: "🇰🇪 Kenya (+254)" },
-  { code: "+44", label: "🇬🇧 United Kingdom (+44)" },
-  { code: "+1", label: "🇺🇸 / 🇨🇦 US & Canada (+1)" },
-  { code: "+971", label: "🇦🇪 UAE (+971)" },
-  { code: "+61", label: "🇦🇺 Australia (+61)" },
-];
-
-type Step = "phone" | "code";
+type Method = "email" | "phone";
+type Step = "input" | "code";
 
 export default function SignInPage() {
   return (
@@ -34,58 +22,58 @@ function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirect") || "/";
-  const [step, setStep] = useState<Step>("phone");
-  const [countryCode, setCountryCode] = useState("+254");
-  const [localNumber, setLocalNumber] = useState("");
+
+  const [method, setMethod] = useState<Method>("email");
+  const [step, setStep] = useState<Step>("input");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
-  const [channel, setChannel] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fullPhone = `${countryCode}${localNumber.replace(/^0+/, "")}`;
-
-  async function handleRequestOtp(e: React.FormEvent) {
+  async function handleRequestEmailOtp(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/auth/otp/request`, {
+      const res = await fetch(`${API_URL}/auth/email/request`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: fullPhone }),
+        body: JSON.stringify({ email: email.trim() }),
       });
-      if (!res.ok) throw new Error(await res.text());
-      const data = await res.json();
-      setChannel(data.channel);
+      if (!res.ok) {
+        const text = await res.text().catch(() => "");
+        throw new Error(text || "Failed to send code");
+      }
       setStep("code");
-    } catch {
-      setError(
-        "Couldn't send a code right now. Check the number and try again.",
-      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't send the code. Try again.");
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleVerifyOtp(e: React.FormEvent) {
+  async function handleVerifyEmailOtp(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/auth/otp/verify`, {
+      const res = await fetch(`${API_URL}/auth/email/verify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: fullPhone, code }),
+        body: JSON.stringify({ email: email.trim(), code: code.trim() }),
       });
-      if (!res.ok) throw new Error(await res.text());
+      if (!res.ok) {
+        const text = await res.text().catch(() => "");
+        throw new Error(text || "Invalid code");
+      }
       const data = await res.json();
-      // TODO: once there's a real session/cookie strategy, replace this
-      // with an httpOnly cookie set by the backend rather than
-      // localStorage — fine for now to get the loop working end to end.
-      localStorage.setItem("dakesliv_token", data.accessToken);
+      if (data.accessToken) {
+        localStorage.setItem("dakesliv_token", data.accessToken);
+      }
       router.push(redirectTo);
-    } catch {
-      setError("That code didn't work — check it and try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't verify the code. Try again.");
     } finally {
       setLoading(false);
     }
@@ -99,113 +87,128 @@ function SignInForm() {
           <p className="font-[family-name:var(--font-label)] text-[12px] tracking-[0.25em] text-[var(--gold-dim)] uppercase">
             Sign in
           </p>
-          <h1 className="mt-3 font-[family-name:var(--font-display)] text-3xl text-[var(--charcoal-text)]">
+          <h1 className="mt-3 font-[family-name:var(--font-display)] text-2xl text-[var(--charcoal-text)]">
             One account, every service.
           </h1>
 
-          {step === "phone" ? (
-            <>
-              <p className="mt-3 text-sm text-[var(--charcoal-text)]/60">
-                Enter your phone number and we&apos;ll send you a code — no
-                password to remember. Kenyan numbers get an SMS; other
-                countries get a WhatsApp message, since it&apos;s more
-                reliable abroad.
-              </p>
+          {/* Method tabs */}
+          <div className="mt-6 flex gap-2 rounded-sm bg-[var(--paper)] p-1">
+            <button
+              type="button"
+              onClick={() => { setMethod("email"); setStep("input"); setError(null); setCode(""); }}
+              className={`flex-1 rounded-sm px-3 py-2 text-xs font-medium transition ${
+                method === "email"
+                  ? "bg-[var(--ink)] text-[var(--gold-bright)]"
+                  : "text-[var(--charcoal-text)]/60"
+              }`}
+            >
+              Email
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMethod("phone"); setStep("input"); setError(null); setCode(""); }}
+              className={`flex-1 rounded-sm px-3 py-2 text-xs font-medium transition ${
+                method === "phone"
+                  ? "bg-[var(--ink)] text-[var(--gold-bright)]"
+                  : "text-[var(--charcoal-text)]/60"
+              }`}
+            >
+              Phone
+            </button>
+          </div>
 
-              <form onSubmit={handleRequestOtp} className="mt-8 space-y-4">
-                <div>
-                  <label
-                    htmlFor="phone"
-                    className="text-xs font-medium text-[var(--charcoal-text)]/70"
-                  >
-                    Phone number
-                  </label>
-                  <div className="mt-1.5 flex gap-2">
-                    <select
-                      aria-label="Country code"
-                      value={countryCode}
-                      onChange={(e) => setCountryCode(e.target.value)}
-                      className="rounded-sm border border-[var(--paper-line)] bg-white px-2 py-3 text-sm text-[var(--charcoal-text)] outline-none focus:border-[var(--gold-dim)]"
-                    >
-                      {countryCodes.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      id="phone"
-                      type="tel"
-                      required
-                      value={localNumber}
-                      onChange={(e) => setLocalNumber(e.target.value)}
-                      placeholder="7XX XXX XXX"
-                      className="w-full rounded-sm border border-[var(--paper-line)] bg-white px-4 py-3 text-sm text-[var(--charcoal-text)] outline-none focus:border-[var(--gold-dim)]"
-                    />
-                  </div>
-                </div>
-                {error && (
-                  <p className="text-xs text-red-700">{error}</p>
-                )}
-                <button
-                  type="submit"
-                  disabled={loading || localNumber.length < 6}
-                  className="w-full rounded-sm bg-[var(--ink)] px-5 py-3.5 text-sm font-medium text-[var(--gold-bright)] transition hover:bg-[var(--panel)] disabled:opacity-50"
-                >
-                  {loading ? "Sending..." : "Send code"}
-                </button>
-              </form>
-            </>
-          ) : (
-            <>
-              <p className="mt-3 text-sm text-[var(--charcoal-text)]/60">
-                We sent a code to {fullPhone} over{" "}
-                {channel === "sms" ? "SMS" : "WhatsApp"}. Enter it below.
+          {/* Email flow — WORKING */}
+          {method === "email" && step === "input" && (
+            <form onSubmit={handleRequestEmailOtp} className="mt-6 space-y-4">
+              <p className="text-sm leading-relaxed text-[var(--charcoal-text)]/60">
+                Enter your email and we&apos;ll send you a 6-digit code. No password to remember.
               </p>
+              <div>
+                <label htmlFor="email" className="text-xs font-medium text-[var(--charcoal-text)]/70">
+                  Email address
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="mt-1.5 w-full rounded-sm border border-[var(--paper-line)] bg-white px-3 py-3 text-sm text-[var(--charcoal-text)] outline-none focus:border-[var(--gold-dim)]"
+                />
+              </div>
+              {error && <p className="text-xs text-red-700">{error}</p>}
+              <button
+                type="submit"
+                disabled={loading || !email}
+                className="w-full rounded-sm bg-[var(--ink)] px-5 py-3.5 text-sm font-medium text-[var(--gold-bright)] transition hover:bg-[var(--panel)] disabled:opacity-50"
+              >
+                {loading ? "Sending code…" : "Send code"}
+              </button>
+            </form>
+          )}
 
-              <form onSubmit={handleVerifyOtp} className="mt-8 space-y-4">
-                <div>
-                  <label
-                    htmlFor="code"
-                    className="text-xs font-medium text-[var(--charcoal-text)]/70"
-                  >
-                    6-digit code
-                  </label>
-                  <input
-                    id="code"
-                    type="text"
-                    inputMode="numeric"
-                    required
-                    maxLength={6}
-                    value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                    placeholder="123456"
-                    className="mt-1.5 w-full rounded-sm border border-[var(--paper-line)] bg-white px-4 py-3 text-center text-lg tracking-[0.3em] text-[var(--charcoal-text)] outline-none focus:border-[var(--gold-dim)]"
-                  />
-                </div>
-                {error && (
-                  <p className="text-xs text-red-700">{error}</p>
-                )}
-                <button
-                  type="submit"
-                  disabled={loading || code.length !== 6}
-                  className="w-full rounded-sm bg-[var(--ink)] px-5 py-3.5 text-sm font-medium text-[var(--gold-bright)] transition hover:bg-[var(--panel)] disabled:opacity-50"
-                >
-                  {loading ? "Verifying..." : "Verify & sign in"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStep("phone");
-                    setCode("");
-                    setError(null);
-                  }}
-                  className="w-full text-center text-xs text-[var(--charcoal-text)]/50 underline decoration-[var(--paper-line)] underline-offset-4"
-                >
-                  Use a different number
-                </button>
-              </form>
-            </>
+          {method === "email" && step === "code" && (
+            <form onSubmit={handleVerifyEmailOtp} className="mt-6 space-y-4">
+              <div className="rounded-sm border border-green-500/30 bg-green-50 px-4 py-3 text-xs text-green-800">
+                ✅ Code sent to <strong>{email}</strong>. Check your inbox.
+              </div>
+              <div>
+                <label htmlFor="code" className="text-xs font-medium text-[var(--charcoal-text)]/70">
+                  6-digit code
+                </label>
+                <input
+                  id="code"
+                  type="text"
+                  required
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  placeholder="123456"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  className="mt-1.5 w-full rounded-sm border border-[var(--paper-line)] bg-white px-3 py-3 text-center text-lg font-mono tracking-widest text-[var(--charcoal-text)] outline-none focus:border-[var(--gold-dim)]"
+                />
+              </div>
+              {error && <p className="text-xs text-red-700">{error}</p>}
+              <button
+                type="submit"
+                disabled={loading || code.length !== 6}
+                className="w-full rounded-sm bg-[var(--ink)] px-5 py-3.5 text-sm font-medium text-[var(--gold-bright)] transition hover:bg-[var(--panel)] disabled:opacity-50"
+              >
+                {loading ? "Verifying…" : "Verify & sign in"}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setStep("input"); setCode(""); setError(null); }}
+                className="w-full text-xs text-[var(--charcoal-text)]/60 hover:text-[var(--charcoal-text)]"
+              >
+                ← Use a different email
+              </button>
+            </form>
+          )}
+
+          {/* Phone flow — coming soon */}
+          {method === "phone" && (
+            <div className="mt-6 rounded-sm border border-[var(--paper-line)] bg-white px-5 py-6 text-center">
+              <p className="text-3xl">📱</p>
+              <p className="mt-3 font-[family-name:var(--font-display)] text-lg text-[var(--charcoal-text)]">
+                SMS sign-in coming soon
+              </p>
+              <p className="mt-2 text-xs leading-relaxed text-[var(--charcoal-text)]/60">
+                We&apos;re setting up SMS delivery to Kenyan and international numbers.
+                <br />
+                <strong>Use Email sign-in today</strong> — it works immediately.
+              </p>
+              <button
+                type="button"
+                onClick={() => setMethod("email")}
+                className="mt-5 rounded-sm bg-[var(--ink)] px-5 py-2.5 text-xs font-medium text-[var(--gold-bright)]"
+              >
+                Sign in with email instead
+              </button>
+            </div>
           )}
         </div>
       </main>

@@ -1,19 +1,22 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+﻿import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Booking, BookingChannel, BookingStatus } from './booking.entity';
+import { MailService } from '../auth/mail.service';
 import { User } from '../auth/user.entity';
 import { Service } from '../services/service.entity';
 import { Zone } from '../services/zone.entity';
 
 @Injectable()
 export class BookingsService {
+  private readonly logger = new Logger(BookingsService.name);
   constructor(
     @InjectRepository(Booking) private readonly bookings: Repository<Booking>,
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(Service) private readonly services: Repository<Service>,
     @InjectRepository(Zone) private readonly zones: Repository<Zone>,
+    private readonly mail: MailService,
   ) {}
 
   async createFromIds(
@@ -67,6 +70,7 @@ export class BookingsService {
     waiverAccepted: boolean,
     scheduledAt: Date,
     staffId?: string,
+    customerEmail?: string,
   ): Promise<Booking> {
     // Find or create the customer by phone
     const phone = customerPhone.trim();
@@ -159,7 +163,7 @@ export class BookingsService {
       revenuePerHour: hours > 0 ? (revenue / hours).toFixed(2) : '0.00',
     };
   }
-  // Â§3f â€” recurring bookings (fortnightly/monthly base-load clients)
+  // Ã‚Â§3f Ã¢â‚¬â€ recurring bookings (fortnightly/monthly base-load clients)
   async findRecurring(): Promise<Booking[]> {
     return this.bookings
       .createQueryBuilder('booking')
@@ -178,7 +182,7 @@ export class BookingsService {
     booking.recurrenceRule = recurring ? (recurrenceRule ?? booking.recurrenceRule ?? 'FORTNIGHTLY') : null;
     return this.bookings.save(booking);
   }
-  // Â§3f â€” daily cron at 06:00 that expands recurring bookings 14 days ahead
+  // Ã‚Â§3f Ã¢â‚¬â€ daily cron at 06:00 that expands recurring bookings 14 days ahead
   @Cron('0 6 * * *')
   async expandRecurring(): Promise<void> {
     try {
@@ -221,7 +225,7 @@ export class BookingsService {
             });
             await this.bookings.save(fresh);
             console.log(
-              `[Cron] Created recurring booking for ${b.user.phone} — ${b.service.name} on ${candidate.toISOString()}`,
+              `[Cron] Created recurring booking for ${b.user.phone} â€” ${b.service.name} on ${candidate.toISOString()}`,
             );
           }
         }

@@ -89,20 +89,46 @@ export class AuthService {
     return { sent: true };
   }
 
-  async verifyEmailOtp(rawEmail: string, code: string, name?: string): Promise<AuthResult> {
+  async verifyEmailOtp(
+    rawEmail: string,
+    code: string,
+    name?: string,
+    phone?: string,
+  ): Promise<AuthResult> {
     const email = this.normalizeEmail(rawEmail);
     if (!this.otpStore.verify(email, code)) {
       throw new UnauthorizedException('That code is incorrect or has expired.');
     }
 
-    // Receiving the code proves they own this mailbox, so it's safe to
-    // match (or create) the account purely by email.
+    // 1. Try existing user by email
     let user = await this.users.findOneBy({ email });
+
+    // 2. If not found, try by phone (merge phone-only accounts with email)
+    if (!user && phone) {
+      const cleanPhone = phone.trim();
+      if (cleanPhone) {
+        const existingByPhone = await this.users.findOneBy({ phone: cleanPhone });
+        if (existingByPhone) {
+          existingByPhone.email = email;
+          if (name?.trim() && !existingByPhone.name) {
+            existingByPhone.name = name.trim();
+          }
+          user = await this.users.save(existingByPhone);
+        }
+      }
+    }
+
+    // 3. If still not found, create new user
     if (!user) {
       user = await this.users.save(
-        this.users.create({ email, name: name?.trim() || email.split('@')[0] }),
+        this.users.create({
+          email,
+          phone: phone?.trim() || null,
+          name: name?.trim() || email.split('@')[0],
+        }),
       );
     }
+
     return this.issueSession(user);
   }
 

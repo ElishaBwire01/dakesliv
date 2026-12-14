@@ -1,4 +1,4 @@
-import { IsUUID, IsDateString, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsUUID, IsDateString, IsOptional, IsString, MaxLength, IsBoolean } from 'class-validator';
 
 export class CreateWalkInBookingDto {
   @IsUUID()
@@ -23,5 +23,13 @@ export class CreateWalkInBookingDto {
 
   @IsOptional()
   @IsString()
+  customerEmail?: string;
+
+  @IsOptional()
+  @IsString()
   staffId?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  waiverAccepted?: boolean;
 }
